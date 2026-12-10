@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>月日（つきひ）第2版</title>
+<meta name="claude:search" content="月経前後の調子を毎晩1問で記録する、スマートフォン向けアプリの試作です。空の絵と言葉の5段階から今日の調子を選び、不調の日だけ何が不調だったかを選びます。生理の開始日を記録すると、周期ごとの調子の並びと、医師に見せる1枚の要約が見られます。">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{
+  --paper:#f3f5f7; --card:#ffffff; --ink:#16202a; --ink-soft:#5a6b7a;
+  --line:#dde3e9; --accent:#2f6f6b; --accent-soft:#e3efee;
+  --warm:#b4791f; --warm-soft:#f7eedd;
+  --bad:#f7e8e2; --bad-line:#e3b9a8;
+  --l0:#FFCF7C; --l1:#D7AB7D; --l2:#919191; --l3:#536F8E; --l4:#294D74; --none:#e7ebef;
+  --font-ja:"Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",sans-serif;
+  --font-num:"Inter",system-ui,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root{
+  --paper:#11171d; --card:#1a222b; --ink:#e9eef3; --ink-soft:#98a8b6;
+  --line:#2c3844; --accent:#6fb5ae; --accent-soft:#1d2e2d;
+  --warm:#d9a94a; --warm-soft:#2a2316; --bad:#33231e; --bad-line:#6b4334; --none:#25303a;
+  color-scheme:dark;
+}}
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font-family:var(--font-ja);line-height:1.65;margin:0;padding-bottom:84px}
+.wrap{max-width:430px;margin:0 auto;padding:18px max(16px,env(safe-area-inset-right,0px)) 8px max(16px,env(safe-area-inset-left,0px))}
+h1{font-size:1.02rem;font-weight:700;letter-spacing:.04em;margin:0}
+h2{font-size:1.06rem;font-weight:700;margin:0 0 6px}
+h3{font-size:.86rem;font-weight:700;margin:0 0 6px;letter-spacing:.03em}
+p{margin:0 0 10px}
+.topbar{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:14px}
+.topbar .sub{font-size:.72rem;color:var(--ink-soft);letter-spacing:.06em}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+.muted{color:var(--ink-soft);font-size:.8rem}
+.num{font-family:var(--font-num);font-variant-numeric:tabular-nums}
+.note{background:var(--warm-soft);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:.79rem;margin-bottom:12px}
+.note b{color:var(--warm)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:11px;border:1px solid var(--accent);background:var(--accent);color:#fff;font-family:inherit;font-size:.86rem;font-weight:700;padding:11px 16px;cursor:pointer;width:100%}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btn.small{width:auto;padding:7px 12px;font-size:.78rem}
+.btn.link{background:none;border:0;color:var(--accent);padding:4px 0;width:auto;font-weight:500;text-decoration:underline}
+.btn:focus-visible,.lv:focus-visible,.tag:focus-visible,.chip:focus-visible,.tab:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btnrow{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+
+/* 毎晩の質問 */
+.lvs{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.lv{display:flex;align-items:center;gap:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:6px 10px;font-family:inherit;font-size:.95rem;cursor:pointer;text-align:left}
+.lv svg{width:60px;height:36px;border-radius:6px;flex:none}
+.lv.bad{background:var(--bad);border-color:var(--bad-line)}
+.lv[aria-pressed="true"]{outline:2px solid var(--accent);outline-offset:1px;font-weight:700}
+.lv.normal{font-weight:700}
+.tags{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.tag{display:grid;grid-template-columns:34px 4.5em 1fr;align-items:center;gap:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:9px 10px;font-family:inherit;font-size:.9rem;cursor:pointer;text-align:left}
+.tag small{color:var(--ink-soft);font-size:.74rem}
+.tag[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);font-weight:700}
+.tag svg{width:28px;height:28px}
+
+/* 最初の3問・選択肢 */
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin:8px 0 2px}
+.chip{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:999px;padding:7px 13px;font-family:inherit;font-size:.8rem;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.fieldlab{font-size:.86rem;font-weight:700;margin:16px 0 2px}
+.dp{position:relative;display:inline-block}
+.dp.right .cal{left:auto;right:0}
+.strow{display:flex;align-items:center;gap:10px}
+#doneView{display:none;text-align:center;padding:28px 16px 18px}
+#v-home.done #doneView{display:block}
+#v-home.done > *:not(#doneView):not(#safety){display:none!important}
+.done-sky svg{width:96px;height:58px}
+.done-links{display:flex;justify-content:center;gap:18px;margin-top:14px}
+.strow h3{margin:0}
+.strow .dp{margin-left:auto}
+.datesel{cursor:pointer;min-width:8.5em;text-align:left}
+.datesel::after{content:"▾";float:right;margin-left:10px;color:var(--ink-soft)}
+.datesel.set{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.datesel.set::after{color:#fff}
+.cal{position:absolute;top:calc(100% + 6px);left:0;z-index:30;width:268px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;box-shadow:0 8px 24px rgba(0,0,0,.14)}
+.cal-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;font-weight:700;font-size:.9rem}
+.cal-h button{border:0;background:none;color:var(--accent);font-size:1.1rem;padding:2px 10px;cursor:pointer}
+.cal-h button:disabled{color:var(--line);cursor:default}
+.cal-g{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+.cal-g .w{font-size:.7rem;color:var(--ink-soft);padding:2px 0}
+.cal-g .w:first-child{color:#c0504d}.cal-g .w:last-child{color:#3d6fb6}
+.cal-g button{border:2px solid transparent;background:none;color:var(--ink);font-family:var(--font-num);font-size:.85rem;padding:5px 0;border-radius:8px;cursor:pointer}
+.cal-g button:hover{background:var(--accent-soft)}
+.cal-g button.today{border-color:var(--accent);font-weight:700}
+.cal-g button.sel{background:var(--accent);color:#fff;font-weight:700}
+.cal-g button:disabled{color:var(--line);cursor:default;background:none}
+.datesel,input[type=number]{font-family:var(--font-num);font-size:.9rem;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink)}
+.daterow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:8px}
+.grid4 .chip{padding:8px 2px;font-size:.74rem;white-space:nowrap;text-align:center}
+.stepper{display:flex;align-items:center;gap:10px;margin-top:8px;flex-wrap:wrap}
+.lenbox{display:inline-flex;align-items:stretch;border:1px solid var(--line);border-radius:9px;background:var(--card);overflow:hidden}
+.lenbox b{font-size:1.15rem;min-width:3ch;padding:0 12px;display:flex;align-items:center;justify-content:center}
+.arrows{display:flex;flex-direction:column;border-left:1px solid var(--line)}
+.arrows button{width:36px;height:26px;border:0;background:transparent;color:var(--accent);font-size:.7rem;cursor:pointer}
+.arrows button+button{border-top:1px solid var(--line)}
+.stepper.off .lenbox{opacity:.35}
+.stepper.set .lenbox{background:var(--accent);border-color:var(--accent);color:#fff}
+.stepper.set .arrows{border-left-color:rgba(255,255,255,.35)}
+.stepper.set .arrows button{color:#fff}
+/* 最初の3問：1つ選んだら、ほかを薄く（押せば選び直せる） */
+#st1 .chip,#st1 .datesel,#st1 .lenbox{transition:opacity .15s}
+#st1 [data-q]:has(.chip[aria-pressed="true"]) .chip:not([aria-pressed="true"]),
+#st1 [data-q=last]:has(.chip[aria-pressed="true"]) .datesel,
+#st1 [data-q=last]:has(.datesel.set) .chip,
+#st1 .stepper.set #lenUnknown{opacity:.4}
+.stepper.set .arrows button+button{border-top-color:rgba(255,255,255,.35)}
+.err{color:#b3261e;font-size:.78rem;margin:6px 0 0}
+.steps{display:flex;gap:6px;margin-bottom:10px}
+.steps i{height:5px;flex:1;border-radius:3px;background:var(--line)}
+.steps i.on{background:var(--accent)}
+ol.points{padding-left:1.2em;margin:8px 0 0;font-size:.86rem}
+ol.points li{margin-bottom:8px}
+
+/* ふりかえり */
+.rowline{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:.85rem}
+.rowline:last-child{border-bottom:0}
+.rowline span:first-child{white-space:nowrap;flex-shrink:0}
+@media (max-width:379px){ #sheet .rowline span:first-child{white-space:normal;flex-shrink:1;min-width:5em} }
+.rowline span:last-child{font-family:var(--font-num);font-variant-numeric:tabular-nums;font-weight:600;text-align:right}
+.strip{position:relative;display:grid;margin:6px 0 2px}
+.band{display:grid;gap:1px;height:16px;border-radius:3px;overflow:hidden;background:var(--line);border:1px solid var(--line)}
+.band .cell{height:100%;background:var(--card)}
+.band .pre{background:var(--line)}
+.band .fut{background:var(--card) repeating-linear-gradient(135deg,transparent 0 3px,var(--line) 3px 4px)}
+.cyno{font-weight:700;margin-right:8px}
+.cydt{font-weight:400}
+.divline{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;background:var(--ink);border-radius:1px}
+.paxis{position:relative;height:1.2em;font-size:.66rem;color:var(--ink-soft);margin-top:4px}
+.paxis span{position:absolute;white-space:nowrap}
+.prelab{position:absolute;right:0;bottom:calc(100% + 5px);text-align:center;font-size:.66rem;font-weight:400;color:var(--ink-soft);white-space:nowrap}
+.axis{display:flex;justify-content:space-between;font-size:.66rem;color:var(--ink-soft);font-family:var(--font-num)}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:.72rem;color:var(--ink-soft);margin-top:10px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:middle}
+.switch{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:.86rem}
+.switch:last-child{border-bottom:0}
+
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+.tabs-inner{max-width:430px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr)}
+.tab{background:none;border:0;padding:11px 4px 13px;font-family:inherit;font-size:.72rem;color:var(--ink-soft);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px}
+.tab svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.tab[aria-selected="true"]{color:var(--accent);font-weight:700}
+.banner{font-size:.7rem;color:var(--ink-soft);text-align:center;letter-spacing:.06em;padding:6px 0 12px}
+.hidden{display:none !important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <h1>月日 <span style="font-weight:400;color:var(--ink-soft);font-size:.8rem">つきひ</span></h1>
+    <span class="sub" id="verLab">試作 第2版・2026年12月</span>
+  </div>
+
+  <!-- 最初の3問 -->
+  <section id="v-start" hidden>
+    <div id="st1">
+      <div class="steps"><i class="on"></i><i></i></div>
+      <div class="card">
+        <h2>はじめに、3つだけ教えてください</h2>
+        <p class="muted">だいたいで大丈夫です。いちばん近いものを選んでください。<br>※あとから「設定」の画面で変更できます。</p>
+
+        <p class="fieldlab">1. 前回の生理が始まった日</p>
+        <div data-q="last">
+          <div class="daterow">
+            <button type="button" id="lastDate" class="datesel" aria-label="前回の生理が始まった日"></button>
+            <span class="muted">または</span>
+          </div>
+          <div class="grid4">
+            <button class="chip" data-v="3" aria-pressed="false">1週間以内</button>
+            <button class="chip" data-v="10" aria-pressed="false">1〜2週間前</button>
+            <button class="chip" data-v="17" aria-pressed="false">2週間以上前</button>
+            <button class="chip" data-v="unknown" aria-pressed="false">わからない</button>
+          </div>
+        </div>
+
+        <p class="fieldlab">2. 生理はだいたい何日ごとに来ますか</p>
+        <div class="stepper" id="lenBox">
+          <span class="lenbox"><b class="num" id="lenVal" aria-live="polite">‐‐</b><span class="arrows"><button type="button" id="lenUp" aria-label="1日増やす">▲</button><button type="button" id="lenDown" aria-label="1日減らす">▼</button></span></span>
+          <span>日ごと</span><span class="muted">／</span>
+          <button type="button" class="chip" id="lenUnknown" aria-pressed="false">わからない</button>
+        </div>
+
+        <p class="fieldlab">3. 周期は規則的ですか</p>
+        <div class="chips" data-q="reg">
+          <button class="chip" data-v="regular" aria-pressed="false">だいたい規則的</button>
+          <button class="chip" data-v="irregular" aria-pressed="false">不規則</button>
+          <button class="chip" data-v="unknown" aria-pressed="false">わからない</button>
+        </div>
+        <p class="err hidden" id="stErr"></p>
+        <button class="btn" id="stNext" style="margin-top:16px">次へ</button>
+      </div>
+    </div>
+
+    <div id="st2" class="hidden">
+      <div class="steps"><i class="on"></i><i class="on"></i></div>
+      <div class="card">
+        <h2>使う前に、知っておいてほしいこと</h2>
+        <ol class="points">
+          <li><b>毎晩1問だけ。</b>今日の調子をお天気にたとえたら、どれに近いかを選んでください。</li>
+          <li><b>ふつうの日も選んでください。</b>調子のよい日があるから、違いが見えてきます。</li>
+          <li><b>記録はこの端末の中だけ。</b>見るのはあなただけで、いつでも消せます。</li>
+          <li><b>診断はしません。</b>自分の調子の波を知り、必要なときは医師に見せられる記録です。</li>
+        </ol>
+        <div class="btnrow">
+          <button class="btn ghost" id="stBack">戻る</button>
+          <button class="btn" id="stGo">はじめる</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ホーム -->
+  <section id="v-home" hidden>
+    <div class="card" id="doneView">
+      <div id="doneSky" class="done-sky"></div>
+      <p class="muted" id="doneDay" style="margin:10px 0 0"></p>
+      <h2 style="margin:4px 0 2px">記録しました</h2>
+      <p class="muted" style="margin:0">閉じて大丈夫です。ゆっくり休んでください。</p>
+      <div class="done-links"><button type="button" class="btn link" id="doneEdit">記録を直す</button><button type="button" class="btn link" id="doneMore">生理の記録・そのほか</button></div>
+    </div>
+    <div class="card hidden" id="dayCard">
+      <p class="muted" style="margin:0">周期の <b class="num" id="dayN" style="font-size:1.4rem;color:var(--ink)"></b> 日目（前回の生理開始から）</p>
+    </div>
+
+    <div class="note hidden" id="safety">
+      <b>ここ数日、気分の不調が続いています。</b> つらさが強いときや、気持ちが落ち込んで戻らないときは、記録を待たずに相談してください。
+      <button class="btn small ghost" style="margin-top:8px" data-go="visit">相談先を見る</button>
+    </div>
+
+    <div class="card" id="askCard">
+      <h2 id="askTitle">今日の調子は？</h2>
+      <div class="lvs" id="lvs" role="group" aria-label="調子"></div>
+      <p class="muted" id="homeMsg" style="margin:12px 0 0;white-space:pre-line"></p>
+      <button class="btn link hidden" id="backToday">今日の記録に戻る</button>
+      <button class="btn link hidden" id="fillYest">昨日のぶんがまだです。つける</button>
+    </div>
+
+    <div class="card hidden" id="q2Card">
+      <h2>何が不調だった？</h2>
+      <p class="muted" style="margin:0">いくつでも選べます。選ばなくても、記録はできています。</p>
+      <div class="tags" id="tags"></div>
+      <div class="btnrow">
+        <button class="btn ghost" id="q2Skip">飛ばす</button>
+        <button class="btn" id="q2Save">決定</button>
+      </div>
+    </div>
+
+    <div class="card hidden" id="remind">
+      <h3>生理は始まりましたか</h3>
+      <p class="muted">予定の日を1週間過ぎています。始まっていたら日付を教えてください。この確認は一度だけです。</p>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <button type="button" id="remDate" class="datesel" aria-label="開始日"></button>
+        <button class="btn small" id="remSave">記録する</button>
+        <button class="btn small ghost" id="remNo">まだ</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="strow">
+        <h3>生理</h3>
+        <span class="muted" id="startLast"></span>
+        <button type="button" id="stDate" class="btn small ghost" aria-label="生理が始まった日を記録">始まった日を記録</button>
+      </div>
+      <p class="muted hidden" id="startMsg" style="margin:8px 0 0"><span id="startMsgT"></span> <button type="button" class="btn link" id="startUndo" style="font-size:.78rem">取り消す</button></p>
+    </div>
+
+    <div class="card hidden" id="visitAsk">
+      <h3>受診について</h3>
+      <p class="fieldlab" style="margin-top:4px">前の周期のあいだに、受診しましたか</p>
+      <div class="chips" data-q="went">
+        <button class="chip" aria-pressed="false">はい</button><button class="chip" aria-pressed="false">まだ</button>
+      </div>
+      <div id="wentYes" class="hidden">
+      <p class="fieldlab">この記録は、受診のきっかけになりましたか</p>
+      <div class="chips" data-q="trig">
+        <button class="chip" aria-pressed="false">なった</button><button class="chip" aria-pressed="false">少しなった</button><button class="chip" aria-pressed="false">ならなかった</button>
+      </div>
+      <p class="fieldlab">行ったところ</p>
+      <div class="chips" data-q="place">
+        <button class="chip" aria-pressed="false">婦人科</button><button class="chip" aria-pressed="false">心療内科・精神科</button><button class="chip" aria-pressed="false">内科</button>
+      </div>
+      <p class="fieldlab">言われたこと</p>
+      <div class="chips" data-q="dx">
+        <button class="chip" aria-pressed="false">月経前症候群（PMS）</button><button class="chip" aria-pressed="false">月経困難症</button><button class="chip" aria-pressed="false">月経前不快気分障害（PMDD）</button><button class="chip" aria-pressed="false">ほかの診断</button><button class="chip" aria-pressed="false">診断なし</button>
+      </div>
+      <p class="fieldlab">出た薬</p>
+      <div class="chips" data-q="rx">
+        <button class="chip" aria-pressed="false">低用量ピル</button><button class="chip" aria-pressed="false">漢方</button><button class="chip" aria-pressed="false">抗うつ薬</button><button class="chip" aria-pressed="false">鎮痛薬</button><button class="chip" aria-pressed="false">利尿薬</button><button class="chip" aria-pressed="false">その他</button><button class="chip" aria-pressed="false">なし（様子を見る）</button>
+      </div>
+      </div>
+      <button class="btn" id="afterSave" style="margin-top:14px">保存する</button>
+      <p class="muted hidden" id="afterMsg" style="margin:8px 0 0"></p>
+    </div>
+
+    <div class="card">
+      <h3>受診を考えているとき</h3>
+      <p class="muted" style="margin:0 0 10px">記録から、医師に見せる1枚をつくれます。</p>
+      <button class="btn ghost" data-go="visit">受診の準備へ</button>
+    </div>
+  </section>
+
+  <!-- ふりかえり -->
+  <section id="v-look" hidden>
+    <div class="card" id="lookGate">
+      <h2>ふりかえり</h2>
+      <p class="muted" id="gateMsg"></p>
+      <button class="btn ghost" id="gateOpen">今の記録を見る</button>
+    </div>
+    <div id="lookBody" class="hidden">
+      <div class="card">
+        <h2>周期ごとの調子</h2>
+        <p class="muted">左端が生理の始まった日、右端が次の生理の前日です。<br>周期が短いほど、帯は短くなります。</p>
+        <div id="cycles"></div>
+        <div class="legend" id="legend"></div>
+      </div>
+      <div class="card">
+        <h3>調子の内訳<span id="mixSub" style="font-weight:400"></span></h3>
+        <div id="mix"></div>
+      </div>
+      <div class="card">
+        <h3>続き具合</h3>
+        <div id="cont"></div>
+        <p class="muted" style="margin:10px 0 0">記録が抜けた日があっても構いません。<br>どこで抜けやすいかも、確かめたいことの一つです。</p>
+      </div>
+      <div class="note"><b>このアプリは診断はしません。</b> 気になるときは、受診の準備から医師に見せる1枚をつくってください。</div>
+    </div>
+  </section>
+
+  <!-- 受診の準備 -->
+  <section id="v-visit" hidden>
+    <div class="card">
+      <h2>医師に見せる1枚</h2>
+      <p class="muted">記録をまとめました。<br>説明しにくいときは、この画面を見せてください。</p>
+      <div id="sheet" style="margin-top:8px"></div>
+      <button class="btn" id="copyBtn" style="margin-top:14px">この1枚をコピー</button>
+      <p class="muted hidden" id="copyMsg" style="margin:8px 0 0"></p>
+    </div>
+    
+    <div class="note">
+      <b>相談先</b>　つらさが強いときや、気持ちが落ち込んで戻らないときは、記録を待たずに相談してください。相談先の一覧をここに置きます。<span class="muted">（試作のため、実際の連絡先は入れていません）</span>
+    </div>
+  </section>
+
+  <!-- 記録の扱いと設定 -->
+  <section id="v-data" hidden>
+    <div class="card">
+      <h2>記録の扱い</h2>
+      <div class="rowline"><span>保存する場所</span><span>この端末のブラウザの中だけ</span></div>
+      <div class="rowline"><span>見る人</span><span>あなただけ</span></div>
+      <div class="rowline"><span>消し方</span><span>いちばん下の「すべて消す」</span></div>
+      <p class="muted" style="margin:10px 0 0">研究に参加している場合は、終わったときに、名前の入らない参加者番号つきの記録だけを研究者が受け取ります。研究者が毎日の記録をその場で見ることはありません。</p>
+    </div>
+    <div class="card">
+      <h3>最初の3問の答え</h3>
+      <div id="setAns"></div>
+      <button class="btn ghost" id="againBtn" style="margin-top:10px">答えを変更する</button>
+      <p class="muted" style="margin:8px 0 0">変更しても、毎晩の記録と生理の記録は消えません。</p>
+    </div>
+    <div class="card">
+      <h3>表示</h3>
+      <div class="switch"><span>ホームに「周期の何日目か」を出す</span><button class="chip" id="tglDay" aria-pressed="false">出さない</button></div>
+    </div>
+    <div class="card">
+      <h3>記録を書き出す</h3>
+      <p class="muted">日付ごとの記録を、表計算に貼りつけられる形（CSV）でコピーします。</p>
+      <button class="btn ghost" id="expBtn">記録をコピー</button>
+      <p class="muted hidden" id="expMsg" style="margin:8px 0 0"></p>
+      <textarea id="expTxt" class="hidden" readonly style="width:100%;height:120px;margin-top:8px;font-family:var(--font-num);font-size:.72rem;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink)" aria-label="書き出した記録"></textarea>
+    </div>
+    <div class="card hidden" id="demoCard">
+      <h3>見本の記録（聞き取り用）</h3>
+      <p class="muted">約2か月分の見本の記録を入れて、ふりかえりと医師に見せる1枚を見てもらうためのものです。今の記録は置き換わり、元に戻せません。終わったら「すべて消す」で消してください。</p>
+      <button class="btn ghost" id="demoBtn">見本の記録を入れる</button>
+    </div>
+    <div style="text-align:center;margin:20px 0 4px">
+      <button class="btn link" id="wipeBtn" style="color:#b3261e;font-size:.78rem">すべて消す</button>
+      <p class="muted" style="margin:2px 0 0;font-size:.7rem">記録と最初の3問の答えを、この端末から消します。元に戻せません。</p>
+    </div>
+  </section>
+
+  <p class="banner">これは試作です。実際の診断・治療には使えません。</p>
+</div>
+
+<nav class="tabs hidden" id="tabs">
+  <div class="tabs-inner" role="tablist" aria-label="画面">
+    <button class="tab" role="tab" aria-selected="true" data-v="home"><svg viewBox="0 0 24 24"><path d="M4 11.5 12 4l8 7.5"/><path d="M6 10.5V20h12v-9.5"/></svg>ホーム</button>
+    <button class="tab" role="tab" aria-selected="false" data-v="look"><svg viewBox="0 0 24 24"><path d="M4 19V5"/><path d="M4 19h16"/><path d="M8 15l3.5-5L15 13l4-6"/></svg>ふりかえり</button>
+    <button class="tab" role="tab" aria-selected="false" data-v="visit"><svg viewBox="0 0 24 24"><path d="M7 3h10l2 3v15H5V6z"/><path d="M9 11h6"/><path d="M9 15h4"/></svg>受診の準備</button>
+    <button class="tab" role="tab" aria-selected="false" data-v="data"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>設定</button>
+  </div>
+</nav>
+
+<script>
+(function(){
+'use strict';
+/* ---------- 保存 ---------- */
+var KEY='tsukihi-v2';
+var mem=null;
+function load(){
+  try{var s=localStorage.getItem(KEY); if(s) return JSON.parse(s);}catch(e){ if(mem) return mem; }
+  return mem||null;
+}
+function save(){ mem=S; try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){} }
+function fresh(){ return {onboarded:false,enrolled:null,lastKnown:null,cycleLen:28,lenKnown:false,regular:'unknown',
+  entries:{},starts:[],showDay:false,remindDone:{},visit:null,visits:[],askFor:null}; }
+var S=load()||fresh();
+
+/* ---------- 日付 ---------- */
+function pad(n){return (n<10?'0':'')+n;}
+function key(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
+function parse(k){var a=k.split('-');return new Date(+a[0],+a[1]-1,+a[2]);}
+function add(k,n){var d=parse(k);d.setDate(d.getDate()+n);return key(d);}
+function diff(a,b){return Math.round((parse(b)-parse(a))/86400000);}
+function today(){return key(new Date());}
+function mdj(k){var d=parse(k);return (d.getMonth()+1)+'月'+d.getDate()+'日';}
+function md(k){var d=parse(k);return (d.getMonth()+1)+'/'+d.getDate();}
+
+/* ---------- 5段階と絵 ---------- */
+var LV=['すっきり','ふつう','いまいち','不調','かなり不調'];
+// 白黒でも区別できるよう明るさを順に下げる（L* 90→77→69→48→30）。すっきり＝黄、ふつう＝杏で色味も分ける
+var SKYC=['#1F64B8','#5AA6E8','#C9D6E2','#A9B2BC','#6E7885']; // ホームのお天気アイコン（画面で見るだけ）
+var LVC=['#FFE03F','#FEAA7D','#A7A9AC','#4F759A','#1D4972'];
+function cloud(cx,cy,c){return '<circle cx="'+(cx-10)+'" cy="'+(cy+3)+'" r="7" fill="'+c+'"/><circle cx="'+cx+'" cy="'+(cy-2)+'" r="9" fill="'+c+'"/><circle cx="'+(cx+11)+'" cy="'+(cy+3)+'" r="7" fill="'+c+'"/><rect x="'+(cx-17)+'" y="'+(cy+3)+'" width="35" height="6" rx="3" fill="'+c+'"/>';}
+function sky(i){
+  var s='<svg viewBox="0 0 60 36" aria-hidden="true"><rect width="60" height="36" rx="6" fill="'+SKYC[i]+'"/>';
+  if(i===0){ var r=''; [[30,3,30,7],[30,29,30,33],[15,18,19,18],[41,18,45,18],[20,8,22,10],[38,26,40,28],[40,8,38,10],[22,26,20,28]].forEach(function(l){r+='<line x1="'+l[0]+'" y1="'+l[1]+'" x2="'+l[2]+'" y2="'+l[3]+'" stroke="#FFD24A" stroke-width="2" stroke-linecap="round"/>';}); s+=r+'<circle cx="30" cy="18" r="8" fill="#FFD24A"/>'; }
+  if(i===1){ s+='<circle cx="30" cy="18" r="9" fill="#FFD24A"/>'; }
+  if(i===2){ s+='<circle cx="30" cy="18" r="9" fill="#F3E2A6"/><rect y="13" width="60" height="5" fill="#fff" opacity=".55"/><rect y="22" width="60" height="4" fill="#fff" opacity=".45"/>'; }
+  if(i===3){ s+=cloud(26,13,'#D3D6DA')+cloud(37,22,'#EEF0F2'); }
+  if(i===4){ s+=cloud(30,12,'#9AA3AD'); [18,27,36,45].forEach(function(x){s+='<line x1="'+x+'" y1="25" x2="'+(x-3)+'" y2="33" stroke="#CFE3F5" stroke-width="1.5" stroke-linecap="round"/>';}); }
+  return s+'</svg>';
+}
+var TAGS=[
+  {id:'mood',t:'気分',d:'落ちこみ・いらいら',svg:'<svg viewBox="0 0 28 28"><circle cx="14" cy="14" r="12" fill="#CECBF6"/><circle cx="10" cy="11" r="1.6" fill="#3C3489"/><circle cx="18" cy="11" r="1.6" fill="#3C3489"/><line x1="9" y1="18" x2="19" y2="18" stroke="#3C3489" stroke-width="1.6" stroke-linecap="round"/></svg>'},
+  {id:'body',t:'体',d:'痛み・むくみ・張り',svg:'<svg viewBox="0 0 28 28"><circle cx="14" cy="7" r="5" fill="#5DCAA5"/><rect x="6" y="13" width="16" height="13" rx="6" fill="#5DCAA5"/></svg>'},
+  {id:'tired',t:'だるさ',d:'気力が出ない',svg:'<svg viewBox="0 0 28 28"><path d="M8 26C8 16 9 6 16 4C21 3 23 7 23 12" fill="none" stroke="#639922" stroke-width="2" stroke-linecap="round"/><ellipse cx="6" cy="19" rx="4" ry="2" fill="#97C459" transform="rotate(-25 6 19)"/><circle cx="23" cy="16" r="4.5" fill="#E0B36A"/><circle cx="19.5" cy="18.5" r="2.6" fill="#E0B36A"/><circle cx="26" cy="18.5" r="2.4" fill="#E0B36A"/></svg>'},
+  {id:'sleep',t:'眠り',d:'眠すぎる・眠れない',svg:'<svg viewBox="0 0 28 28"><path d="M17 4A11 11 0 1 0 17 24A8 8 0 1 1 17 4Z" fill="#85B7EB"/></svg>'}
+];
+var TAGN={mood:'気分',body:'体',tired:'だるさ',sleep:'眠り'};
+
+/* ---------- 画面の切り替え ---------- */
+var views=['start','home','look','visit','data'];
+var tabs=[].slice.call(document.querySelectorAll('.tab'));
+function $(id){return document.getElementById(id);}
+function show(v){
+  $('v-home').classList.remove('done');
+  views.forEach(function(k){$('v-'+k).hidden=(k!==v);});
+  $('tabs').classList.toggle('hidden',v==='start');
+  tabs.forEach(function(t){t.setAttribute('aria-selected',String(t.dataset.v===v));});
+  if(v==='home') renderHome();
+  if(v==='look') renderLook();
+  if(v==='visit') renderVisit();
+  if(v==='data') renderData();
+  window.scrollTo(0,0);
+}
+tabs.forEach(function(t){t.addEventListener('click',function(){show(t.dataset.v);});});
+document.addEventListener('click',function(e){var g=e.target.closest('[data-go]'); if(g) show(g.dataset.go);});
+
+/* ---------- 選択肢の共通処理 ---------- */
+function chipGroup(el,onPick){
+  var bs=[].slice.call(el.querySelectorAll('.chip'));
+  bs.forEach(function(b){b.addEventListener('click',function(){
+    bs.forEach(function(o){o.setAttribute('aria-pressed',String(o===b));});
+    onPick(b);
+  });});
+  return bs;
+}
+
+/* ---------- 最初の3問 ---------- */
+var ans={last:null,len:null,reg:null}, lenV=null;
+var lastChips=chipGroup(document.querySelector('[data-q=last]'),function(b){ans.last=b.dataset.v; $('lastDate').value=''; clearErr();});
+$('lastDate').addEventListener('change',function(){ ans.last=this.value?'date':null; lastChips.forEach(function(o){o.setAttribute('aria-pressed','false');}); clearErr(); });
+function setLen(){ $('lenVal').textContent=lenV==null?'‐‐':lenV; var u=ans.len==='unknown'; $('lenUnknown').setAttribute('aria-pressed',String(u)); $('lenBox').classList.toggle('off',u); $('lenBox').classList.toggle('set',ans.len==='num'); }
+function stepLen(d){ if(lenV==null) lenV=28; else lenV=Math.min(60,Math.max(15,lenV+d)); ans.len='num'; setLen(); clearErr(); }
+$('lenUp').addEventListener('click',function(){stepLen(1);});
+$('lenDown').addEventListener('click',function(){stepLen(-1);});
+$('lenUnknown').addEventListener('click',function(){ ans.len=(ans.len==='unknown')?(lenV==null?null:'num'):'unknown'; setLen(); clearErr(); });
+chipGroup(document.querySelector('[data-q=reg]'),function(b){ans.reg=b.dataset.v; clearErr();});
+// カレンダーで日付を選ぶ（今日は枠で囲む・未来は選べない・12か月前まで）
+var openCal=null;
+function makeCal(btn,ph,fixed){
+  var wrap=document.createElement('span'); wrap.className='dp'+(fixed?' right':'');
+  btn.parentNode.insertBefore(wrap,btn); wrap.appendChild(btn);
+  var pop=document.createElement('div'); pop.className='cal hidden'; pop.setAttribute('role','dialog'); wrap.appendChild(pop);
+  var v='', ym=null;
+  function label(){
+    if(fixed) return;
+    if(!v){ btn.textContent=ph; btn.classList.remove('set'); return; }
+    var t=today(), d=parse(v);
+    btn.textContent=(d.getMonth()+1)+'月'+d.getDate()+'日'+(v===t?'（今日）':v===add(t,-1)?'（昨日）':'');
+    if(ph) btn.classList.add('set');
+  }
+  Object.defineProperty(btn,'value',{get:function(){return v;},set:function(x){v=x||''; label();}});
+  function draw(){
+    var t=today(), td=parse(t), y=ym[0], m=ym[1];
+    var minY=td.getFullYear(), minM=td.getMonth()-12; while(minM<0){minM+=12;minY--;}
+    var canPrev=(y*12+m)>(minY*12+minM), canNext=(y*12+m)<(td.getFullYear()*12+td.getMonth());
+    var h='<div class="cal-h"><button type="button" data-n="-1" aria-label="前の月"'+(canPrev?'':' disabled')+'>‹</button><span>'+y+'年'+(m+1)+'月</span><button type="button" data-n="1" aria-label="次の月"'+(canNext?'':' disabled')+'>›</button></div><div class="cal-g">';
+    '日月火水木金土'.split('').forEach(function(w){h+='<span class="w">'+w+'</span>';});
+    var first=new Date(y,m,1).getDay(), last=new Date(y,m+1,0).getDate();
+    for(var i=0;i<first;i++) h+='<span></span>';
+    for(var dd=1;dd<=last;dd++){
+      var k=key(new Date(y,m,dd)), c=(k===t?'today ':'')+(k===v?'sel':'');
+      h+='<button type="button" data-k="'+k+'" class="'+c+'"'+(k>t?' disabled':'')+' aria-label="'+(m+1)+'月'+dd+'日'+(k===t?'（今日）':'')+'">'+dd+'</button>';
+    }
+    pop.innerHTML=h+'</div>';
+  }
+  function close(){ pop.classList.add('hidden'); if(openCal===close) openCal=null; }
+  btn.addEventListener('click',function(e){
+    e.stopPropagation();
+    if(!pop.classList.contains('hidden')){ close(); return; }
+    if(openCal) openCal();
+    var d=parse(v||today()); ym=[d.getFullYear(),d.getMonth()]; draw();
+    pop.classList.remove('hidden'); openCal=close;
+  });
+  pop.addEventListener('click',function(e){
+    e.stopPropagation();
+    var b=e.target.closest('button'); if(!b||b.disabled) return;
+    if(b.dataset.n){ var n=+b.dataset.n, mm=ym[1]+n; ym=[ym[0]+Math.floor(mm/12),((mm%12)+12)%12]; draw(); return; }
+    v=b.dataset.k; label(); close(); btn.dispatchEvent(new Event('change'));
+  });
+  label();
+}
+document.addEventListener('click',function(){ if(openCal) openCal(); });
+makeCal($('lastDate'),'日付を選ぶ'); makeCal($('stDate'),null,true); makeCal($('remDate'));
+function clearErr(){$('stErr').classList.add('hidden');}
+function err(t){var e=$('stErr'); e.textContent=t; e.classList.remove('hidden');}
+$('stNext').addEventListener('click',function(){
+  if(!ans.last) return err('1の日付を選ぶか、下の選択肢から選んでください。');
+  if(ans.last==='date' && !$('lastDate').value) return err('1の日付を選んでください。');
+  if(ans.last==='date' && $('lastDate').value>today()) return err('1の日付は今日より前にしてください。');
+  if(!ans.len) return err('2の日数を選ぶか、「わからない」を選んでください。');
+  if(!ans.reg) return err('3を選んでください。');
+  $('st1').classList.add('hidden'); $('st2').classList.remove('hidden'); window.scrollTo(0,0);
+});
+$('stBack').addEventListener('click',function(){$('st2').classList.add('hidden'); $('st1').classList.remove('hidden');});
+$('stGo').addEventListener('click',function(){
+  var keep=S.onboarded; var old=S;
+  if(!keep){ S=fresh(); S.enrolled=today(); }
+  S.onboarded=true;
+  if(ans.last==='date'){ S.lastKnown={date:$('lastDate').value,approx:false}; }
+  else if(ans.last==='unknown'){ S.lastKnown=null; }
+  else { S.lastKnown={date:add(today(),-(+ans.last)),approx:true}; }
+  if(ans.len==='num'){ S.cycleLen=lenV; S.lenKnown=true; } else { S.cycleLen=28; S.lenKnown=false; }
+  S.regular=ans.reg;
+  if(keep){ S.entries=old.entries; S.starts=old.starts; }
+  save(); show('home');
+});
+
+/* ---------- 周期の計算 ---------- */
+function allStarts(){ // 本人が記録した開始日（最初の3問の日付を含む）
+  var a=S.starts.slice(); if(S.lastKnown) a.push(S.lastKnown.date);
+  a=a.filter(function(v,i){return a.indexOf(v)===i;}).sort(); return a;
+}
+function lastStart(){var a=allStarts(); return a.length?a[a.length-1]:null;}
+function isIrregular(){ // 「不規則」と答えた人、または記録された周期の長さが7日以上違う人
+  if(S.regular==='irregular') return true;
+  var a=allStarts(), L=[]; for(var i=1;i<a.length;i++){var d=diff(a[i-1],a[i]); if(d>=15&&d<=60) L.push(d);}
+  return L.length>=2 && (Math.max.apply(null,L)-Math.min.apply(null,L))>=7;
+}
+function cycleLenNow(){ // 記録がたまれば実際の周期に置き換える
+  var a=allStarts(), L=[]; for(var i=1;i<a.length;i++){var d=diff(a[i-1],a[i]); if(d>=15&&d<=60) L.push(d);}
+  if(L.length) return Math.round(L.reduce(function(x,y){return x+y;},0)/L.length);
+  return S.cycleLen;
+}
+
+/* ---------- ホーム ---------- */
+var target=null, pendingLv=null, pendingTags=[];
+function renderLvs(){
+  var host=$('lvs'); host.innerHTML='';
+  var cur=S.entries[target];
+  LV.forEach(function(w,i){
+    var b=document.createElement('button'); b.type='button';
+    b.className='lv'+(i>=3?' bad':'')+(i===1?' normal':'');
+    b.setAttribute('aria-pressed',String(!!cur&&cur.lv===i));
+    b.innerHTML=sky(i)+'<span>'+w+'</span>';
+    b.addEventListener('click',function(){pick(i);});
+    host.appendChild(b);
+  });
+}
+function pick(i){
+  var at=new Date(); var e=S.entries[target]||{};
+  e.lv=i; e.at=at.toISOString(); if(i<3) e.tags=[]; S.entries[target]=e; save();
+  renderLvs();
+  if(i>=3){ pendingTags=(e.tags||[]).slice(); renderTags(); $('q2Card').classList.remove('hidden'); $('q2Card').scrollIntoView({behavior:'smooth',block:'start'}); }
+  else { $('q2Card').classList.add('hidden'); }
+  msg();
+  checkSafety();
+  if(i<3) finishDay();
+}
+// 今日の記録が済んだら「今日はこれで終わりです」の画面にする（昨日のぶんのときは今日に戻る）
+var doneTimer=null;
+function finishDay(){
+  clearTimeout(doneTimer);
+  if(target!==today()){ target=today(); renderHome(); return; }
+  doneTimer=setTimeout(function(){
+    var e=S.entries[target]; if(!e) return;
+    $('doneSky').innerHTML=sky(e.lv); $('doneDay').textContent=mdj(target)+'　'+LV[e.lv];
+    $('v-home').classList.add('done'); window.scrollTo(0,0);
+  },350);
+}
+$('doneEdit').addEventListener('click',function(){ $('v-home').classList.remove('done'); });
+$('doneMore').addEventListener('click',function(){ $('v-home').classList.remove('done'); });
+function renderTags(){
+  var host=$('tags'); host.innerHTML='';
+  TAGS.forEach(function(t){
+    var b=document.createElement('button'); b.type='button'; b.className='tag';
+    b.setAttribute('aria-pressed',String(pendingTags.indexOf(t.id)>=0));
+    b.innerHTML=t.svg+'<span>'+t.t+'</span><small>'+t.d+'</small>';
+    b.addEventListener('click',function(){
+      var k=pendingTags.indexOf(t.id); if(k>=0) pendingTags.splice(k,1); else pendingTags.push(t.id);
+      b.setAttribute('aria-pressed',String(k<0));
+    });
+    host.appendChild(b);
+  });
+}
+$('q2Save').addEventListener('click',function(){ var e=S.entries[target]; if(e){e.tags=pendingTags.slice(); e.q2='answered'; save();} $('q2Card').classList.add('hidden'); msg(); checkSafety(); finishDay(); });
+$('q2Skip').addEventListener('click',function(){ var e=S.entries[target]; if(e){e.q2='skipped'; save();} $('q2Card').classList.add('hidden'); msg(); finishDay(); });
+function msg(){
+  var e=S.entries[target], m=$('homeMsg');
+  var which=(target===today())?'今日':'昨日';
+  if(!e){ m.textContent=(which==='今日'?'今日はまだ記録していません。':'昨日のぶんを選んでください。'); return; }
+  var t=which+'は「'+LV[e.lv]+'」と記録しました。';
+  if(e.tags&&e.tags.length) t+='（'+e.tags.map(function(x){return TAGN[x];}).join('・')+'）';
+  m.textContent=t+'\n変更するときは、もう一度選んでください。';
+}
+function renderHome(){
+  if(!target) target=today();
+  var t=today(), y=add(t,-1);
+  $('askTitle').textContent=(target===t)?'今日の調子は？':'昨日の調子は？';
+  renderLvs(); msg();
+  $('backToday').classList.toggle('hidden',target===t);
+  $('fillYest').classList.toggle('hidden',!(target===t && !S.entries[y] && S.enrolled && y>=S.enrolled));
+  var ls=lastStart();
+  $('dayCard').classList.toggle('hidden',!(S.showDay&&ls));
+  if(ls) $('dayN').textContent=diff(ls,t)+1;
+  $('startLast').textContent=ls?('前回 '+mdj(ls)+(S.lastKnown&&S.lastKnown.date===ls&&S.lastKnown.approx?'頃':'')):'まだ記録なし';
+  $('startMsg').classList.add('hidden');
+  // 予定日を1週間過ぎたら一度だけ
+  var show7=false;
+  if(ls && S.regular!=='irregular'){ var exp=add(ls,cycleLenNow()); if(diff(exp,t)>=7 && !S.remindDone[exp]){ show7=true; $('remind').dataset.exp=exp; } }
+  $('remind').classList.toggle('hidden',!show7); $('remDate').value=t;
+  $('visitAsk').classList.toggle('hidden',!S.askFor);
+  checkSafety();
+}
+$('fillYest').addEventListener('click',function(){ target=add(today(),-1); $('q2Card').classList.add('hidden'); renderHome(); });
+$('backToday').addEventListener('click',function(){ target=today(); $('q2Card').classList.add('hidden'); renderHome(); });
+function addStart(k){
+  if(S.starts.indexOf(k)<0) S.starts.push(k); S.starts.sort(); save();
+}
+var lastAdded=null;
+function startMsg(t,undo){ $('startMsgT').textContent=t; $('startUndo').classList.toggle('hidden',!undo); $('startMsg').classList.remove('hidden'); }
+// 受診したかは、生理の開始日を記録したときに1回だけ聞く（2周期そろってから。「はい」と答えたら以後は聞かない）
+function shouldAsk(){
+  var closed=cyclesData().filter(function(c){return c.closed;}).length;
+  return closed>=2 && !(S.visits||[]).some(function(v){return v.went==='はい';});
+}
+function recordStart(k){
+  var had=S.starts.indexOf(k)>=0;
+  addStart(k); lastAdded=had?null:k;
+  if(!had && shouldAsk()){ S.askFor=k; save(); }
+  renderHome();
+  startMsg(had?(mdj(k)+'はすでに記録されています。'):(mdj(k)+'に始まった、と記録しました。'),!had);
+}
+$('stDate').addEventListener('change',function(){ var k=this.value; this.value=''; if(!k||k>today()) return; recordStart(k); });
+$('startUndo').addEventListener('click',function(){
+  if(!lastAdded) return; var i=S.starts.indexOf(lastAdded); if(i>=0) S.starts.splice(i,1);
+  if(S.askFor===lastAdded) S.askFor=null; save(); lastAdded=null; renderHome(); startMsg('取り消しました。',false);
+});
+$('remSave').addEventListener('click',function(){ var k=$('remDate').value; if(!k||k>today()) return; S.remindDone[$('remind').dataset.exp]=true; recordStart(k); });
+$('remNo').addEventListener('click',function(){ S.remindDone[$('remind').dataset.exp]=true; save(); renderHome(); });
+function checkSafety(){ // かなり不調＋気分が3夜続いたら相談先を案内
+  var t=today(), on=false;
+  for(var end=0; end<=1 && !on; end++){
+    var ok=true; for(var i=0;i<3;i++){ var e=S.entries[add(t,-(end+i))]; if(!(e&&e.lv===4&&e.tags&&e.tags.indexOf('mood')>=0)) ok=false; }
+    if(ok) on=true;
+  }
+  $('safety').classList.toggle('hidden',!on);
+}
+
+/* ---------- ふりかえり ---------- */
+var gateOpened=false;
+$('gateOpen').addEventListener('click',function(){gateOpened=true; renderLook();});
+function cyclesData(){
+  var a=allStarts(), out=[];
+  for(var i=0;i<a.length;i++){
+    var s=a[i], e=(i+1<a.length)?add(a[i+1],-1):today(); var n=diff(s,e)+1;
+    if(n<=0||n>60) continue; out.push({start:s,len:n,closed:i+1<a.length});
+  }
+  return out;
+}
+function stats(){
+  var t=today(), en=S.enrolled||t, days=diff(en,t)+1, rec=0, gap=0, run=0, mix=[0,0,0,0,0];
+  for(var i=0;i<days;i++){ var k=add(en,i), e=S.entries[k]; if(e){rec++; run=0; mix[e.lv]++;} else {run++; if(run>gap) gap=run;} }
+  // 時期別の実施率（月経後の週＝開始4〜10日目、月経前の週＝次の開始の前7日）
+  var post={n:0,r:0}, pre={n:0,r:0}, preBad=0, othBad=0;
+  var a=allStarts();
+  a.forEach(function(s,i){
+    for(var d=3; d<=9; d++){ var k=add(s,d); if(k<en||k>t) continue; post.n++; if(S.entries[k]) post.r++; }
+    if(i>0){ for(var d2=1; d2<=7; d2++){ var k2=add(s,-d2); if(k2<en||k2>t) continue; pre.n++; if(S.entries[k2]) pre.r++; } }
+  });
+  var preSet={}; a.forEach(function(s,i){ if(i>0) for(var d=1;d<=7;d++) preSet[add(s,-d)]=1; });
+  Object.keys(S.entries).forEach(function(k){ var e=S.entries[k]; if(e.lv>=3){ if(preSet[k]) preBad++; else othBad++; } });
+  var tags={mood:0,body:0,tired:0,sleep:0}; Object.keys(S.entries).forEach(function(k){(S.entries[k].tags||[]).forEach(function(x){tags[x]++;});});
+  return {days:days,rec:rec,gap:gap,mix:mix,post:post,pre:pre,preBad:preBad,othBad:othBad,tags:tags};
+}
+// 終わった周期だけで数える（記録中の周期は、生理前の日がまだないため別に扱う）
+function cycStats(){
+  var cs=cyclesData(), cl=cs.filter(function(c){return c.closed;}), mix=[0,0,0,0,0], pre=0, oth=0, rec=0, tags={mood:0,body:0,tired:0,sleep:0}, cur=null;
+  var tot=0; cl.forEach(function(c){ tot+=c.len; for(var i=0;i<c.len;i++){ var e=S.entries[add(c.start,i)]; if(!e) continue; rec++; mix[e.lv]++;
+    if(e.lv>=3){ if(i>=c.len-7) pre++; else oth++; } (e.tags||[]).forEach(function(x){tags[x]++;}); } });
+  cs.forEach(function(c){ if(c.closed) return; var r=0,b=0; for(var i=0;i<c.len;i++){ var e=S.entries[add(c.start,i)]; if(e){ r++; if(e.lv>=3) b++; } } cur={day:c.len,rec:r,bad:b}; });
+  return {n:cl.length,tot:tot,rec:rec,mix:mix,preBad:pre,othBad:oth,tags:tags,cur:cur};
+}
+function pct(r,n){return n?Math.round(r/n*100)+'%':'―';}
+function renderLook(){
+  var cs=cyclesData(), closed=cs.filter(function(c){return c.closed;}).length;
+  var ready=closed>=2;
+  $('gateMsg').textContent=ready?'':'生理の開始日が記録された周期が2つ分たまると、調子のよい時期とそうでない時期の違いが見えてきます。今は'+closed+'周期分です。';
+  $('lookGate').classList.toggle('hidden',ready||gateOpened);
+  $('lookBody').classList.toggle('hidden',!(ready||gateOpened));
+  if(!(ready||gateOpened)) return;
+  var host=$('cycles'); host.innerHTML='';
+  if(!cs.length) host.innerHTML='<p class="muted" style="margin:10px 0 0">生理の開始日がまだ記録されていないので、周期ごとには並べられません。</p>';
+  // 1日の幅をそろえ、右端（次の生理）でそろえる。生理前7日の手前に仕切り線
+  // 不定期の人は、記録中の周期を予想で並べない（左端から記録した日まで・仕切り線なし）
+  var show=cs.slice(-3), expL=cycleLenNow(), irr=isIrregular();
+  show.forEach(function(c){ c.L=c.closed?c.len:(irr?c.len:Math.max(c.len,expL)); c.left=!c.closed&&irr; });
+  var anyPre=false;
+  var W=Math.max.apply(null,show.filter(function(c){return !c.left;}).map(function(c){return c.L;}).concat([28]).concat(show.filter(function(c){return c.left;}).map(function(c){return c.L;}))), cut=(W-7)/W*100;
+  show.forEach(function(c,ri){
+    var w=document.createElement('div'); w.style.marginTop='12px'; var h='';
+    for(var i=0;i<c.L;i++){ var k=add(c.start,i), e=(i<c.len)?S.entries[k]:null, pre=(i<c.len&&S.enrolled&&k<S.enrolled);
+      if(pre) anyPre=true;
+      h+='<div class="cell'+(i>=c.len?' fut':'')+(pre?' pre':'')+'" title="'+(i+1)+'日目" style="'+(e?'background:'+LVC[e.lv]:'')+'"></div>'; }
+    w.innerHTML='<h3 style="margin:0">'+'<span class="cyno">'+(cs.indexOf(c)+1)+'周期目</span><span class="cydt">'+md(c.start)+(S.lastKnown&&S.lastKnown.approx&&S.lastKnown.date===c.start?'頃':'')+'から（'+c.len+'日'+(c.closed?'':'・記録中')+'）</span></h3>'+
+      '<div class="strip" style="grid-template-columns:repeat('+W+',1fr)'+(ri===0?';margin-top:20px':'')+'">'+(ri===0?'<span class="prelab" style="left:'+cut+'%">生理前7日</span>':'')+'<div class="band" style="grid-column:'+(c.left?1:(W-c.L+1))+' / span '+c.L+';grid-template-columns:repeat('+c.L+',1fr)">'+h+'</div>'+
+      (c.left?'':'<div class="divline" style="left:'+cut+'%'+(c.closed?'':';opacity:.45')+'"></div>')+'</div>';
+    host.appendChild(w);
+  });
+  if(show.length){
+    var nt=document.createElement('p'); nt.className='muted'; nt.style.margin='6px 0 0'; nt.style.fontSize='.7rem';
+    nt.textContent=show.some(function(c){return c.left;})?'記録中の周期は、次の生理が来たら右端にそろえます。':show.some(function(c){return !c.closed;})?'記録中の周期は、ふだんの生理周期の長さで並べています。':'';
+    host.appendChild(nt); }
+  $('legend').innerHTML=LV.map(function(w,i){return '<span><i style="background:'+LVC[i]+'"></i>'+w+'</span>';}).join('')+'<span><i style="background:var(--card);box-shadow:inset 0 0 0 1px var(--line)"></i>記録なし</span>'+(anyPre?'<span><i style="background:var(--line)"></i>使い始める前</span>':'');
+  var s=stats(), q=cycStats();
+  $('mixSub').textContent=q.n?'（記録された'+q.n+'周期分）':'';
+  $('mix').innerHTML=(q.n?
+    '<div class="rowline"><span>すっきり・ふつう</span><span>'+(q.mix[0]+q.mix[1])+'日</span></div>'+
+    '<div class="rowline"><span>いまいち</span><span>'+q.mix[2]+'日</span></div>'+
+    '<div class="rowline"><span>不調・かなり不調</span><span>'+(q.mix[3]+q.mix[4])+'日</span></div>'+
+    '<div class="rowline"><span>うち、生理が始まる前の7日間</span><span>'+q.preBad+'日</span></div>'
+    :'<p class="muted" style="margin:6px 0 0">次の生理が来て1周期分そろうと、内訳が出ます。</p>')+
+    (q.cur&&q.cur.rec?'<p class="muted" style="margin:8px 0 0;font-size:.7rem">記録中の周期（'+q.cur.rec+'日分）は、次の生理が来てから入ります。</p>':'');
+  $('cont').innerHTML=
+    '<div class="rowline"><span>はじめてからの日数</span><span>'+s.days+'日</span></div>'+
+    '<div class="rowline"><span>記録した日</span><span>'+s.rec+'日（'+pct(s.rec,s.days)+'）</span></div>'+
+    '<div class="rowline"><span>いちばん長く空いた期間</span><span>'+s.gap+'日</span></div>'+
+    '<div class="rowline"><span>生理のあとの週の記録</span><span>'+pct(s.post.r,s.post.n)+'</span></div>'+
+    '<div class="rowline"><span>生理の前の週の記録</span><span>'+pct(s.pre.r,s.pre.n)+'</span></div>';
+}
+
+/* ---------- 受診の準備 ---------- */
+var sheetText='';
+function renderVisit(){
+  var s=stats(), q=cycStats(), cs=cyclesData(), closed=cs.filter(function(c){return c.closed;});
+  var en=S.enrolled||today();
+  var rows=[
+    ['記録した期間',md(en)+' – '+md(today())+'\n~（'+s.days+'日、記録'+s.rec+'日）'],
+    ['周期の長さ',closed.length?closed.map(function(c){return c.len+'日';}).join('・'):'まだ1周期分そろっていません'],
+    ['不調・かなり不調の日',q.n?(q.n+'周期'+q.tot+'日中、'+(q.mix[3]+q.mix[4])+'日\n~（生理前7日間：'+q.preBad+'日、他：'+q.othBad+'日）'):'まだ1周期分そろっていません'],
+    ['不調だったこと',q.n?('気分'+q.tags.mood+'回・身体'+q.tags.body+'回\nだるさ'+q.tags.tired+'回・眠り'+q.tags.sleep+'回'):'まだ1周期分そろっていません']
+  ];
+  if(q.cur) rows.push(['記録中の周期',q.cur.day+'日目（記録'+q.cur.rec+'日）\n不調・かなり不調：'+q.cur.bad+'日']);
+  $('sheet').innerHTML=rows.map(function(r){return '<div class="rowline"><span>'+r[0].replace(/\n/g,'<br>')+'</span><span>'+r[1].split('\n').map(function(x){ var sub=x.charAt(0)==='~'; return '<span style="display:block;white-space:nowrap'+(sub?';font-size:.74rem;font-weight:500;color:var(--ink-soft)':'')+'">'+(sub?x.slice(1):x)+'</span>';}).join('')+'</span></div>';}).join('');
+  sheetText=rows.map(function(r){return r[0].replace(/\n/g,'')+'：'+r[1].replace(/\n~?/g,'／');}).join('\n');
+}
+$('copyBtn').addEventListener('click',function(){
+  var m=$('copyMsg'); function done(t){m.classList.remove('hidden'); m.textContent=t;}
+  try{ navigator.clipboard.writeText(sheetText).then(function(){done('コピーしました。');},function(){done('コピーできませんでした。画面をそのまま見せてください。');}); }
+  catch(e){ done('コピーできませんでした。画面をそのまま見せてください。'); }
+});
+var visitPick={};
+['place','dx','rx','trig'].forEach(function(q){ chipGroup(document.querySelector('[data-q='+q+']'),function(b){visitPick[q]=b.textContent;}); });
+chipGroup(document.querySelector('[data-q=went]'),function(b){ visitPick.went=b.textContent; $('wentYes').classList.toggle('hidden',b.textContent!=='はい'); $('afterMsg').classList.add('hidden'); });
+$('afterSave').addEventListener('click',function(){ if(!visitPick.went){ var m0=$('afterMsg'); m0.classList.remove('hidden'); m0.textContent='「はい」か「まだ」を選んでください。'; return; }
+  var yes=visitPick.went==='はい';
+  if(!S.visits) S.visits=[];
+  S.visits.push({start:S.askFor,at:today(),went:visitPick.went,trigger:yes?(visitPick.trig||''):'',place:yes?(visitPick.place||''):'',dx:yes?(visitPick.dx||''):'',rx:yes?(visitPick.rx||''):''});
+  S.askFor=null; save();
+  [].slice.call($('visitAsk').querySelectorAll('[aria-pressed=true]')).forEach(function(b){b.setAttribute('aria-pressed','false');});
+  visitPick={}; $('wentYes').classList.add('hidden'); $('afterMsg').classList.add('hidden');
+  renderHome(); startMsg(yes?'受診のことを記録しました。ありがとうございます。':'記録しました。次の周期でもう一度うかがいます。',false);
+});
+
+/* ---------- 記録の扱い ---------- */
+function armed(btn,warn){ // 二段階の確認（公開先では確認ダイアログが使えないため）
+  if(btn.dataset.armed==='1'){ btn.dataset.armed=''; btn.textContent=btn.dataset.label; return true; }
+  btn.dataset.label=btn.textContent; btn.dataset.armed='1'; btn.textContent=warn;
+  setTimeout(function(){ if(btn.dataset.armed==='1'){ btn.dataset.armed=''; btn.textContent=btn.dataset.label; } },6000);
+  return false;
+}
+function renderData(){
+  var lk=S.lastKnown, regN={regular:'だいたい規則的',irregular:'不規則',unknown:'わからない'};
+  $('setAns').innerHTML=
+    '<div class="rowline"><span>前回の生理が始まった日</span><span>'+(lk?mdj(lk.date)+(lk.approx?'頃':''):'わからない')+'</span></div>'+
+    '<div class="rowline"><span>生理の間隔</span><span>'+(S.lenKnown?S.cycleLen+'日ごと':'わからない')+'</span></div>'+
+    '<div class="rowline"><span>周期の規則性</span><span>'+(regN[S.regular]||'わからない')+'</span></div>';
+  var b=$('tglDay'); b.setAttribute('aria-pressed',String(S.showDay)); b.textContent=S.showDay?'出す':'出さない'; }
+$('tglDay').addEventListener('click',function(){ S.showDay=!S.showDay; save(); renderData(); });
+$('expBtn').addEventListener('click',function(){
+  var startSet={}; allStarts().forEach(function(k){startSet[k]=1;});
+  var keys=Object.keys(S.entries).concat(Object.keys(startSet)).filter(function(v,i,a){return a.indexOf(v)===i;}).sort();
+  // 受診の答えは、聞いたときの生理開始日の行に付ける
+  var vmap={}; (S.visits||[]).forEach(function(v){ if(v.start) vmap[v.start]=v; });
+  keys=keys.concat(Object.keys(vmap)).filter(function(v,i,a){return a.indexOf(v)===i;}).sort();
+  function c(x){ return String(x==null?'':x).replace(/,/g,'、'); }
+  var lines=['date,level,label,tags,q2,answered_at,period_start,visit_went,visit_trigger,visit_place,visit_dx,visit_rx,visit_answered_at'];
+  keys.forEach(function(k){ var e=S.entries[k]||{}, v=vmap[k]||{}; lines.push([k, e.lv==null?'':e.lv, e.lv==null?'':LV[e.lv], (e.tags||[]).join('|'), e.q2||'', e.at||'', startSet[k]?1:0, c(v.went), c(v.trigger), c(v.place), c(v.dx), c(v.rx), c(v.at)].join(',')); });
+  var csv=lines.join('\n'), m=$('expMsg'), ta=$('expTxt');
+  ta.value=csv; ta.classList.remove('hidden'); m.classList.remove('hidden');
+  try{ navigator.clipboard.writeText(csv).then(function(){m.textContent='コピーしました（'+(lines.length-1)+'日分）。';},function(){m.textContent='コピーできませんでした。下の枠から選んでコピーしてください。';}); }
+  catch(e){ m.textContent='コピーできませんでした。下の枠から選んでコピーしてください。'; }
+});
+// 見本の記録の欄は聞き取りのときだけ出す：リンクの末尾に ?demo か #demo を付けて開くか、右上の「試作 第2版」を5回続けて押す
+(function(){
+  function on(){ $('demoCard').classList.remove('hidden'); }
+  try{ if(/demo/.test(location.search+location.hash)) on(); }catch(e){}
+  var n=0, tm=null;
+  $('verLab').addEventListener('click',function(){ n++; clearTimeout(tm); tm=setTimeout(function(){n=0;},1500); if(n>=5){ n=0; on(); if(S.onboarded) show('data'); } });
+})();
+$('demoBtn').addEventListener('click',function(){
+  if(!armed(this,'もう一度押すと、今の記録を置き換えます')) return;
+  var t=today(); S=fresh(); S.onboarded=true; S.enrolled=add(t,-62); S.cycleLen=29; S.lenKnown=true; S.regular='regular';
+  S.lastKnown={date:add(t,-64),approx:true}; S.starts=[add(t,-32),add(t,-6)];
+  var seed=7; function rnd(){seed=(seed*9301+49297)%233280; return seed/233280;}
+  for(var i=0;i<=62;i++){ var k=add(S.enrolled,i); if(rnd()<0.14) continue;
+    var a=allStarts(), cd=0, nx=999; a.forEach(function(s){var d=diff(s,k); if(d>=0) cd=d; if(d<0&&-d<nx) nx=-d;});
+    var lv=1; if(nx<=6) lv=(nx<=3?4:3); else if(cd<=1) lv=3; else if(cd<=8 && rnd()<0.4) lv=0; else if(rnd()<0.15) lv=2;
+    var e={lv:lv,at:parse(k).toISOString(),tags:[]}; if(lv>=3){ e.tags=lv===4?['mood','tired']:['body']; e.q2='answered'; } S.entries[k]=e; }
+  save(); gateOpened=false; target=today(); show('look');
+});
+$('againBtn').addEventListener('click',function(){ $('st2').classList.add('hidden'); $('st1').classList.remove('hidden'); show('start'); });
+$('wipeBtn').addEventListener('click',function(){
+  if(!armed(this,'もう一度押すと、すべて消します（元に戻せません）')) return;
+  S=fresh(); try{localStorage.removeItem(KEY);}catch(e){} mem=null; target=null; gateOpened=false; visitPick={}; $('wentYes').classList.add('hidden'); $('afterMsg').classList.add('hidden');
+  [].slice.call(document.querySelectorAll('[aria-pressed=true]')).forEach(function(b){b.setAttribute('aria-pressed','false');});
+  ans={last:null,len:null,reg:null}; lenV=null; setLen(); $('lastDate').value='';
+  $('st2').classList.add('hidden'); $('st1').classList.remove('hidden'); show('start');
+});
+
+/* ---------- はじめ ---------- */
+show(S.onboarded?'home':'start');
+})();
+</script>
+</body>
+</html>
